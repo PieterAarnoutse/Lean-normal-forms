@@ -1,4 +1,4 @@
-import NormalForms.Basic
+import NormalForms.Syntax
 
 universe u
 
@@ -9,10 +9,6 @@ variable {α : Type u}
 inductive Lit (α : Type u) where
   | pos : α → Lit α
   | neg : α → Lit α
-/-  Mogelijke toevoeging:
-  | top : Lit α
-  | bot : Lit α
--/
 
 namespace Lit
 
@@ -188,63 +184,35 @@ def toDNF : (φ : NNF α) → DNF α
 
 end NNF
 
-
---  NAFormula type
-
-inductive NAFormula (α : Type u) where
-  | var  : α → NAFormula α
-  | neg  : NAFormula α → NAFormula α
-  | conj : NAFormula α → NAFormula α → NAFormula α
-  | disj : NAFormula α → NAFormula α → NAFormula α
-
-namespace NAFormula
-
-def toFormula : NAFormula α → Formula α
-  | .var a    => Formula.var a
-  | .neg φ    => Formula.neg (toFormula φ)
-  | .conj φ ψ => Formula.conj (toFormula φ) (toFormula ψ)
-  | .disj φ ψ => Formula.disj (toFormula φ) (toFormula ψ)
-
-private instance : Coe (NAFormula α) (Formula α) := ⟨toFormula⟩
-
-private def toStringAux [ToString α] : NAFormula α → String
-  | .var a    => toString a
-  | .neg φ    => "¬" ++ toStringAux φ
-  | .conj φ ψ => "(" ++ toStringAux φ ++ " ∧ " ++ toStringAux ψ ++ ")"
-  | .disj φ ψ => "(" ++ toStringAux φ ++ " ∨ " ++ toStringAux ψ ++ ")"
-
-private instance [ToString α] : ToString (NAFormula α) where
-  toString φ := toStringAux φ
-
-def toNNF : NAFormula α → NNF α
-  | var a           => NNF.lit (Lit.pos a)
-  | neg (var a)     => NNF.lit (Lit.neg a)
-  | neg (neg ψ)     => toNNF ψ
-  | conj ψ χ        => NNF.conj (toNNF ψ) (toNNF χ)
-  | disj ψ χ        => NNF.disj (toNNF ψ) (toNNF χ)
-  | neg (conj ψ χ)  => NNF.disj (toNNF (neg ψ)) (toNNF (neg χ))
-  | neg (disj ψ χ)  => NNF.conj (toNNF (neg ψ)) (toNNF (neg χ))
-
-end NAFormula
-
 -- Functions
 
 namespace Formula
 
-def toNAFormula : Formula α → NAFormula α
-  | .var a    => NAFormula.var a
-  | .neg φ    => NAFormula.neg (toNAFormula φ)
-  | .conj φ ψ => NAFormula.conj (toNAFormula φ) (toNAFormula ψ)
-  | .disj φ ψ => NAFormula.disj (toNAFormula φ) (toNAFormula ψ)
-  | .imp φ ψ => NAFormula.disj (NAFormula.neg (toNAFormula φ)) (toNAFormula ψ)
-  | .iff φ ψ  =>
-      NAFormula.conj
-        (NAFormula.disj (NAFormula.neg (toNAFormula φ)) (toNAFormula ψ))
-        (NAFormula.disj (NAFormula.neg (toNAFormula ψ)) (toNAFormula φ))
+mutual
+  def toNNF : Formula α → NNF α
+    | var a    => NNF.lit (Lit.pos a)
+    | neg φ    => toNNFNeg φ
+    | conj ψ χ => NNF.conj (toNNF ψ) (toNNF χ)
+    | disj ψ χ => NNF.disj (toNNF ψ) (toNNF χ)
+    | imp ψ χ => NNF.disj (toNNFNeg ψ) (toNNF χ)
+    | iff ψ χ  =>
+        NNF.conj
+          (NNF.disj (toNNFNeg ψ) (toNNF χ))
+          (NNF.disj (toNNFNeg χ) (toNNF ψ))
+
+  def toNNFNeg : Formula α → NNF α
+    | var a    => NNF.lit (Lit.neg a)
+    | neg φ    => toNNF φ
+    | conj ψ χ => NNF.disj (toNNFNeg ψ) (toNNFNeg χ)
+    | disj ψ χ => NNF.conj (toNNFNeg ψ) (toNNFNeg χ)
+    | imp ψ χ => NNF.conj (toNNF ψ) (toNNFNeg χ)
+    | iff ψ χ  =>
+        NNF.disj
+          (NNF.conj (toNNF ψ) (toNNFNeg χ))
+          (NNF.conj (toNNF χ) (toNNFNeg ψ))
+end
 
 
-def toNNF (φ : Formula α) : NNF α :=
-  NAFormula.toNNF (toNAFormula φ)
 
 def toCNF (φ : Formula α) : CNF α :=
   NNF.toCNF (toNNF φ)
@@ -254,31 +222,43 @@ def toDNF (φ : Formula α) : DNF α :=
 
   -- Lemmata
 
-@[simp] lemma toNNF_var (a : α) : toNNF (var a) = NNF.lit (Lit.pos a)
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+@[simp] lemma toNNF_var (a : α) : toNNF (var a) = NNF.lit (Lit.pos a) := by simp [toNNF]
 @[simp] lemma toNNF_neg (a : α) : toNNF (neg (var a)) = NNF.lit (Lit.neg a)
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  := by simp [toNNF, toNNFNeg]
 @[simp] lemma toNNF_negneg (φ : Formula α) : toNNF (neg (neg φ)) = toNNF φ
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  := by simp [toNNF, toNNFNeg]
 @[simp] lemma toNNF_conj (ψ χ : Formula α) : toNNF (conj ψ χ) = NNF.conj (toNNF ψ) (toNNF χ)
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  := by simp [toNNF]
 @[simp] lemma toNNF_disj (ψ χ : Formula α) : toNNF (disj ψ χ) = NNF.disj (toNNF ψ) (toNNF χ)
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
-@[simp] lemma toNNF_imp (ψ χ : Formula α) : toNNF (imp ψ χ) = NNF.disj (toNNF (neg ψ)) (toNNF χ)
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  := by simp [toNNF]
+@[simp] lemma toNNF_imp (ψ χ : Formula α) : toNNF (imp ψ χ) = NNF.disj (toNNFNeg ψ) (toNNF χ)
+  := by simp [toNNF]
 @[simp] lemma toNNF_iff (ψ χ : Formula α) : toNNF (iff ψ χ) =
-  NNF.conj (NNF.disj (toNNF (neg ψ)) (toNNF χ)) (NNF.disj (toNNF (neg χ)) (toNNF ψ))
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  NNF.conj (NNF.disj (toNNFNeg ψ) (toNNF χ)) (NNF.disj (toNNFNeg χ) (toNNF ψ)) := by simp [toNNF]
+@[simp] lemma toNNFNeg_var (a : α) :
+    toNNFNeg (var a) = NNF.lit (Lit.neg a) := by simp [toNNFNeg]
+@[simp] lemma toNNFNeg_neg (ψ : Formula α) :
+    toNNFNeg (neg ψ) = toNNF ψ := by simp [toNNFNeg]
+@[simp] lemma toNNFNeg_conj (ψ χ : Formula α) :
+    toNNFNeg (conj ψ χ) = NNF.disj (toNNFNeg ψ) (toNNFNeg χ) := by simp [toNNFNeg]
+@[simp] lemma toNNFNeg_disj (ψ χ : Formula α) :
+    toNNFNeg (disj ψ χ) = NNF.conj (toNNFNeg ψ) (toNNFNeg χ) := by simp [toNNFNeg]
+@[simp] lemma toNNFNeg_imp (ψ χ : Formula α) :
+    toNNFNeg (imp ψ χ) = NNF.conj (toNNF ψ) (toNNFNeg χ) := by simp [toNNFNeg]
+@[simp] lemma toNNFNeg_iff (ψ χ : Formula α) :
+    toNNFNeg (iff ψ χ) =
+      NNF.disj
+        (NNF.conj (toNNF ψ) (toNNFNeg χ))
+        (NNF.conj (toNNF χ) (toNNFNeg ψ)) := by simp [toNNFNeg]
 @[simp] lemma toNNF_negconj (ψ χ : Formula α) : toNNF (neg (conj ψ χ)) =
-  NNF.disj (toNNF (neg ψ)) (toNNF (neg χ)) := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  NNF.disj (toNNF (neg ψ)) (toNNF (neg χ)) := by simp [toNNF, toNNFNeg]
 @[simp] lemma toNNF_negdisj (ψ χ : Formula α) : toNNF (neg (disj ψ χ)) =
-  NNF.conj (toNNF (neg ψ)) (toNNF (neg χ)) := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  NNF.conj (toNNF (neg ψ)) (toNNF (neg χ)) := by simp [toNNF, toNNFNeg]
 @[simp] lemma toNNF_negimp (ψ χ : Formula α) : toNNF (neg (imp ψ χ)) =
-  NNF.conj (toNNF ψ) (toNNF (neg χ)) := by simp [toNNF, toNAFormula, NAFormula.toNNF]
+  NNF.conj (toNNF ψ) (toNNF (neg χ)) := by simp [toNNF, toNNFNeg]
 @[simp] lemma toNNF_negiff (ψ χ : Formula α) : toNNF (neg (iff ψ χ)) =
   NNF.disj (NNF.conj (toNNF ψ) (toNNF (neg χ))) (NNF.conj (toNNF χ) (toNNF (neg ψ)))
-  := by simp [toNNF, toNAFormula, NAFormula.toNNF]
-
+  := by simp [toNNF, toNNFNeg]
 
 @[simp] lemma toCNF_var (a : α) : toCNF (var a) = CNF.disjclause (DC.lit (Lit.pos a))
   := by simp [toCNF, NNF.toCNF]
@@ -300,7 +280,6 @@ def toDNF (φ : Formula α) : DNF α :=
   NNF.toCNF (toNNF (neg (imp ψ χ))) := by simp [toCNF, NNF.toCNF]
 @[simp] lemma toCNF_negiff (ψ χ : Formula α) : toCNF (neg (iff ψ χ)) =
   NNF.toCNF (toNNF (neg (iff ψ χ))) := by simp [toCNF, NNF.toCNF]
-
 
 @[simp] lemma toDNF_var (a : α) : toDNF (var a) = DNF.conjclause (CC.lit (Lit.pos a))
   := by simp [toDNF, NNF.toDNF]

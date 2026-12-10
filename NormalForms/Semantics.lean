@@ -1,4 +1,4 @@
-import NormalForms.Basic
+import NormalForms.Syntax
 import Mathlib.Data.Set.Basic
 set_option linter.style.longLine false
 
@@ -39,61 +39,58 @@ lemma bivalence_two (v : Val α) (ϕ : Formula α) :
 @[simp]
 lemma neg_true (ϕ : Formula α) (v : Val α) :
     ⟦¬ϕ , v⟧ = true ↔ (⟦ϕ , v⟧ = false) := by
-      rw [show ⟦¬ϕ , v⟧ = !(⟦ϕ , v⟧) by rfl, Bool.not_eq_true']
+      rw [eval, Bool.not_eq_true']
 
 @[simp]
 lemma neg_false (ϕ : Formula α) (v : Val α) :
     ⟦¬ϕ , v⟧ = false ↔ (⟦ϕ , v⟧ = true) := by
-      rw [show ⟦¬ϕ , v⟧ = !(⟦ϕ , v⟧) by rfl, Bool.not_eq_false']
+      rw [eval, Bool.not_eq_false']
 
 @[simp]
 lemma conj_true (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ ∧ ψ , v⟧ = true ↔ (⟦ϕ , v⟧ = true) ∧ (⟦ψ , v⟧ = true) := by
-      rw [show ⟦ϕ ∧ ψ , v⟧ = (⟦ϕ , v⟧ && ⟦ψ , v⟧) by rfl,
+      rw [eval,
         Bool.and_eq_true_iff]
 
 @[simp]
 lemma conj_false (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ ∧ ψ , v⟧ = false ↔ (⟦ϕ , v⟧ = false) ∨ (⟦ψ , v⟧ = false) := by
-      rw [show ⟦ϕ ∧ ψ , v⟧ = (⟦ϕ , v⟧ && ⟦ψ , v⟧) by rfl,
+      rw [eval,
         Bool.and_eq_false_iff]
 
 @[simp]
 lemma disj_true (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ ∨ ψ , v⟧ = true ↔ (⟦ϕ , v⟧ = true) ∨ (⟦ψ , v⟧ = true) := by
-      rw [show ⟦ϕ ∨ ψ , v⟧ = (⟦ϕ , v⟧ || ⟦ψ , v⟧) by rfl,
-        Bool.or_eq_true_iff]
+      rw [eval, Bool.or_eq_true_iff]
 
 @[simp]
 lemma disj_false (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ ∨ ψ , v⟧ = false ↔ (⟦ϕ , v⟧ = false) ∧ (⟦ψ , v⟧ = false) := by
-      rw [show ⟦ϕ ∨ ψ , v⟧ = (⟦ϕ , v⟧ || ⟦ψ , v⟧) by rfl,
-        Bool.or_eq_false_iff]
+      rw [eval, Bool.or_eq_false_iff]
 
 @[simp]
 lemma imp_true (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ → ψ , v⟧ = true ↔ (⟦ϕ , v⟧ = false) ∨ (⟦ψ , v⟧ = true) := by
-      rw [show ⟦ϕ → ψ , v⟧ = (!(⟦ϕ , v⟧) || (⟦ψ , v⟧)) by rfl,
-        Bool.or_eq_true_iff, Bool.not_eq_true']
+      iterate rw [Val.eval]
+      rw [Bool.or_eq_true_iff, Bool.not_eq_true']
 
 @[simp]
 lemma imp_false (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ → ψ , v⟧ = false ↔ (⟦ϕ , v⟧ = true) ∧ (⟦ψ , v⟧ = false) := by
-      rw [show ⟦ϕ → ψ , v⟧ = (!(⟦ϕ , v⟧) || (⟦ψ , v⟧)) by rfl,
-        Bool.or_eq_false_iff, Bool.not_eq_false']
+      iterate rw [Val.eval]
+      rw [Bool.or_eq_false_iff, Bool.not_eq_false']
 
 @[simp]
 lemma iff_true (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ ↔ ψ , v⟧ = true ↔ ((⟦ϕ , v⟧ = true) ↔ (⟦ψ , v⟧ = true)) := by
-      change (⟦ϕ , v⟧ == ⟦ψ , v⟧) = true ↔ _
+      iterate rw [Val.eval]
       rw [beq_iff_eq]
       exact Bool.eq_iff_iff
-
 
 @[simp]
 lemma iff_false (ϕ ψ : Formula α) (v : Val α) :
     ⟦ϕ ↔ ψ , v⟧ = false ↔ ((⟦ϕ , v⟧ = true) ↔ (⟦ψ , v⟧ = false)) := by
-      change (⟦ϕ , v⟧ == ⟦ψ , v⟧) = false ↔ _
+      iterate rw [Val.eval]
       rw [beq_eq_false_iff_ne]
       rw [← Bool.not_eq_true]
       exact (not_congr Bool.eq_iff_iff).trans
@@ -108,7 +105,7 @@ namespace Sat
 
 variable {α : Type u}
 
-@[simp]
+
 lemma truth_monotone {v : Val α} {Γ Δ : Set (Formula α)} (h : Γ ⊆ Δ) (g : ∀ ψ ∈ Δ, ⟦ψ , v⟧ = true) :
     ∀ψ ∈  Γ, ⟦ψ , v ⟧ = true := by
       rw [Set.subset_def] at h
@@ -116,7 +113,6 @@ lemma truth_monotone {v : Val α} {Γ Δ : Set (Formula α)} (h : Γ ⊆ Δ) (g 
       have hψ' : ψ ∈ Δ := h ψ hψ
       exact g ψ hψ'
 
-@[simp]
 lemma not_sat_iff_some_false (Γ : Set (Formula α)) : ¬ Sat Γ ↔ ∀ v : Val α, ∃ ψ ∈ Γ, ⟦ψ , v⟧ = false := by
       constructor
       · intro h v
@@ -130,15 +126,13 @@ lemma not_sat_iff_some_false (Γ : Set (Formula α)) : ¬ Sat Γ ↔ ∀ v : Val
       · intro h ⟨v, hv⟩
         obtain ⟨ψ, hψ, hfalse⟩ := h v
         rw [hv ψ hψ] at hfalse
-        cases hfalse
+        exact Bool.false_ne_true hfalse.symm
 
 
-@[simp]
 lemma sat_monotone {Γ Δ : Set (Formula α)} (h : Sat Δ) (g : Γ ⊆ Δ) : Sat Γ := by
    obtain ⟨v, hv⟩ := h
    apply Exists.intro v
-   apply truth_monotone g
-   trivial
+   exact truth_monotone g hv
 
 end Sat
 
@@ -154,12 +148,10 @@ namespace Consequence
 
 variable {α : Type u}
 
-@[simp]
 lemma def_iff {Γ : Set (Formula α)} {ϕ : Formula α} :
     (Γ ⊨ ϕ) ↔ (∀ v : Val α, (∀ ψ ∈ Γ, ⟦ψ , v⟧ = true) → (⟦ϕ , v⟧ = true)) := by
   rfl
 
-@[simp]
 lemma consequence_iff_not_sat {Γ : Set (Formula α)} :
     ∀ ϕ : Formula α, (Γ ⊨ ϕ) ↔ ¬ Sat (Γ ∪ {¬ϕ}) := by
   intro ϕ
@@ -170,7 +162,7 @@ lemma consequence_iff_not_sat {Γ : Set (Formula α)} :
     have htrue : ⟦ϕ , v⟧ = true :=
       h v (fun ψ hψ => hv ψ (Or.inl hψ))
     rw [htrue] at hfalse
-    cases hfalse
+    exact Bool.false_ne_true hfalse.symm
   · intro h v hΓ
     by_contra hnotϕ
     have hneg : ⟦¬ϕ , v⟧ = true :=
@@ -185,7 +177,6 @@ lemma consequence_iff_not_sat {Γ : Set (Formula α)} :
       rw [hmem]
       exact hneg
 
-@[simp]
 lemma non_consequence_iff_sat {Γ : Set (Formula α)} (ϕ : Formula α) :
   (Γ ⊭ ϕ) ↔ Sat (Γ ∪ {¬ϕ}) := by
   constructor
@@ -199,17 +190,10 @@ lemma non_consequence_iff_sat {Γ : Set (Formula α)} (ϕ : Formula α) :
       (consequence_iff_not_sat (Γ := Γ) ϕ).mp hcon
     exact hnotSat hsat
 
-
-
-
-@[simp]
 lemma refl {Γ : Set (Formula α)} {ϕ : Formula α} (mem : ϕ ∈ Γ) : (Γ ⊨ ϕ) := by
   intro v hΓ
   exact hΓ ϕ mem
 
-
-
-@[simp]
 lemma monotonicity {Γ Δ : Set (Formula α)} {ϕ : Formula α}
     (h : Γ ⊨ ϕ) (g : Γ ⊆ Δ) : (Δ ⊨ ϕ) := by
   intro v hΔ
@@ -217,19 +201,12 @@ lemma monotonicity {Γ Δ : Set (Formula α)} {ϕ : Formula α}
   intro ψ hψ
   exact hΔ ψ (g hψ)
 
-
-
-
-@[simp]
 lemma trans {Γ Δ : Set (Formula α)} {ϕ : Formula α} (h : Γ ⊨ ϕ) : ((Γ ∪ Δ) ⊨ ϕ) := by
   intro v hΔ
   apply h
   intro ψ hψ
   exact hΔ ψ (Or.inl hψ)
 
-
-
-@[simp]
 lemma conj_intro {Γ Δ : Set (Formula α)} {ϕ ψ : Formula α}
     (h : Γ ⊨ ϕ) (g : Δ ⊨ ψ) : ((Γ ∪ Δ) ⊨ ϕ ∧ ψ) := by
   intro v hUnion
@@ -237,40 +214,30 @@ lemma conj_intro {Γ Δ : Set (Formula α)} {ϕ ψ : Formula α}
   have hψ : ⟦ψ , v⟧ = true := g v (fun θ hθ => hUnion θ (Or.inr hθ))
   exact (Val.conj_true ϕ ψ v).mpr ⟨hϕ, hψ⟩
 
-
-@[simp]
 lemma conj_elim_left {Γ : Set (Formula α)} {ϕ ψ : Formula α} (h : Γ ⊨ ϕ ∧ ψ) :
     (Γ ⊨ ϕ) := by
   intro v hΓ
   have hconj : ⟦ϕ ∧ ψ , v⟧ = true := h v hΓ
   exact (Val.conj_true ϕ ψ v).mp hconj |>.1
 
-
-@[simp]
 lemma conj_elim_right {Γ : Set (Formula α)} {ϕ ψ : Formula α} (h : Γ ⊨ ϕ ∧ ψ) :
     (Γ ⊨ ψ) := by
   intro v hΓ
   have hconj : ⟦ϕ ∧ ψ , v⟧ = true := h v hΓ
   exact (Val.conj_true ϕ ψ v).mp hconj |>.2
 
-
-@[simp]
 lemma disj_intro_left {Γ : Set (Formula α)} {ϕ ψ : Formula α}
   (h : Γ ⊨ ϕ) : (Γ ⊨ ϕ ∨ ψ) := by
   intro v hΓ
   have hϕ : ⟦ϕ , v⟧ = true := h v hΓ
   exact (Val.disj_true ϕ ψ v).mpr (Or.inl hϕ)
 
-
-@[simp]
 lemma disj_intro_right {Γ : Set (Formula α)} {ϕ ψ : Formula α}
   (h : Γ ⊨ ψ) : (Γ ⊨ ϕ ∨ ψ) := by
   intro v hΓ
   have hψ : ⟦ψ , v⟧ = true := h v hΓ
   exact (Val.disj_true ϕ ψ v).mpr (Or.inr hψ)
 
-
-@[simp]
 lemma disj_elim {Γ Δ Ξ : Set (Formula α)} {ϕ ψ χ : Formula α}
   (h : Γ ⊨ (ϕ ∨ ψ)) (g : (Δ ∪ {ϕ}) ⊨ χ) (f : (Ξ ∪ {ψ}) ⊨ χ) : ((Γ ∪ Δ ∪ Ξ) ⊨ χ) := by
   intro v hAll
@@ -282,8 +249,7 @@ lemma disj_elim {Γ Δ Ξ : Set (Formula α)} {ϕ ψ χ : Formula α}
     cases hθ with
     | inl hθΔ => exact hAll θ (Or.inl (Or.inr hθΔ))
     | inr hθϕ =>
-      change θ = ϕ at hθϕ
-      subst θ
+      rw [hθϕ]
       exact hϕ
   | inr hψ =>
     apply f v
@@ -291,12 +257,9 @@ lemma disj_elim {Γ Δ Ξ : Set (Formula α)} {ϕ ψ χ : Formula α}
     cases hθ with
     | inl hθΞ => exact hAll θ (Or.inr hθΞ)
     | inr hθψ =>
-      change θ = ψ at hθψ
-      subst θ
+      rw [hθψ]
       exact hψ
 
-
-@[simp]
 lemma imp_intro {Γ : Set (Formula α)} {ϕ ψ : Formula α}
     (h : (Γ ∪ {ϕ}) ⊨ ψ) : (Γ ⊨ ϕ → ψ) := by
   intro v hΓ
@@ -306,7 +269,6 @@ lemma imp_intro {Γ : Set (Formula α)} {ϕ ψ : Formula α}
       cases hθ with
       | inl hθΓ => exact hΓ θ hθΓ
       | inr hθϕ =>
-        change θ = ϕ at hθϕ
         rw [hθϕ]
         exact hϕ
     have hψ : ⟦ψ , v⟧ = true := h v hΓϕ
@@ -314,8 +276,6 @@ lemma imp_intro {Γ : Set (Formula α)} {ϕ ψ : Formula α}
   · have hfalse : ⟦ϕ , v⟧ = false := Val.bivalence_one v ϕ hϕ
     exact (Val.imp_true ϕ ψ v).mpr (Or.inl hfalse)
 
-
-@[simp]
 lemma imp_elim {Γ Δ : Set (Formula α)} {ϕ ψ : Formula α} (h : Γ ⊨ ϕ → ψ) (g : Δ ⊨ ϕ) :
     (Γ ∪ Δ ) ⊨ ψ := by
   intro v hUnion
@@ -332,7 +292,7 @@ lemma imp_elim {Γ Δ : Set (Formula α)} {ϕ ψ : Formula α} (h : Γ ⊨ ϕ �
   cases hOr with
   | inl hfalse =>
     rw [hϕ] at hfalse
-    cases hfalse
+    exact False.elim (Bool.false_ne_true hfalse.symm)
   | inr hψ => exact hψ
 
 
@@ -347,18 +307,21 @@ namespace Valid
 
 variable {α : Type u}
 
+lemma vacuous_satisfiability {v : Val α} (ϕ : Formula α) : ϕ ∈ (∅ : Set (Formula α)) → ⟦ϕ , v⟧ = true := by
+  rw [Set.mem_empty_iff_false]
+  intro h
+  apply False.elim h
+
 @[simp]
 lemma valid_iff {ϕ : Formula α} :
     (⊨ ϕ) ↔  ∀ v : Val α, ⟦ϕ , v⟧ = true := by
   constructor
   · intro h v
     apply h
-    intro ψ hψ
-    cases hψ
+    exact vacuous_satisfiability (v := v)
   · intro h v _
     exact h v
 
-@[simp]
 lemma bivalid_iff {ϕ : Formula α} :
     (⊨ ϕ) ↔ ¬ Sat {¬ϕ} := by
   constructor
@@ -368,7 +331,7 @@ lemma bivalid_iff {ϕ : Formula α} :
     have htrue : ⟦ϕ , v⟧ = true := (valid_iff.mp h) v
     have hfalse : ⟦ϕ , v⟧ = false := (Val.neg_true ϕ v).mp hneg
     rw [htrue] at hfalse
-    cases hfalse
+    exact Bool.false_ne_true hfalse.symm
   · intro h
     apply (valid_iff).mpr
     intro v
@@ -383,7 +346,6 @@ lemma bivalid_iff {ϕ : Formula α} :
       exact hneg
     exact h hsat
 
-@[simp]
 lemma law_of_excluded_middle (ϕ : Formula α) :
     ⊨ ϕ ∨ ¬ϕ := by
   apply (valid_iff).mpr
@@ -393,7 +355,6 @@ lemma law_of_excluded_middle (ϕ : Formula α) :
   | false => exact Or.inr ((Val.neg_true ϕ v).mpr hϕ)
   | true => exact Or.inl rfl
 
-@[simp]
 lemma law_of_non_contradiction (ϕ : Formula α) :
     ⊨ ¬(ϕ ∧ ¬ϕ) := by
   apply (valid_iff).mpr
@@ -415,7 +376,6 @@ namespace Eqv
 
 variable {α : Type u}
 
-@[simp]
 lemma equivalence_to_implication (ϕ ψ : Formula α) :
     (ϕ ⟚ ψ) ↔ (⊨ (ϕ → ψ)) ∧ (⊨ (ψ → ϕ)) := by
   unfold Eqv
@@ -449,7 +409,7 @@ lemma equivalence_to_implication (ϕ ψ : Formula α) :
       cases hOr with
       | inl hfalse =>
         have hbad : false = true := hfalse.symm.trans hϕ
-        cases hbad
+        exact False.elim (Bool.false_ne_true hbad)
       | inr hψ => exact hψ
     have hψϕ : (⟦ψ , v⟧ = true) → (⟦ϕ , v⟧ = true) := by
       intro hψ
@@ -457,7 +417,7 @@ lemma equivalence_to_implication (ϕ ψ : Formula α) :
       cases hOr with
       | inl hfalse =>
         have hbad : false = true := hfalse.symm.trans hψ
-        cases hbad
+        exact False.elim (Bool.false_ne_true hbad)
       | inr hϕ => exact hϕ
     exact (Val.iff_true ϕ ψ v).mpr ⟨hϕψ, hψϕ⟩
 
@@ -466,10 +426,9 @@ lemma refl (ϕ : Formula α) : ϕ ⟚ ϕ := by
   unfold Eqv
   apply (Valid.valid_iff).mpr
   intro v
-  rw [show ⟦ϕ ↔ ϕ , v⟧ = (⟦ϕ , v⟧ == ⟦ϕ , v⟧) by rfl]
+  iterate rw [Val.eval]
   cases hϕ : ⟦ϕ , v⟧ <;> rfl
 
-@[simp]
 lemma symm {ϕ ψ : Formula α} (h : ϕ ⟚ ψ) : ψ ⟚ ϕ := by
   unfold Eqv at h ⊢
   apply (Valid.valid_iff).mpr
@@ -478,30 +437,26 @@ lemma symm {ϕ ψ : Formula α} (h : ϕ ⟚ ψ) : ψ ⟚ ϕ := by
     (Val.iff_true ϕ ψ v).mp ((Valid.valid_iff.mp h) v)
   exact (Val.iff_true ψ ϕ v).mpr hsame.symm
 
-@[simp]
 lemma iff_negation {ϕ ψ : Formula α} (h : ϕ ⟚ ψ) : (¬ϕ) ⟚ (¬ψ) := by
   unfold Eqv at h ⊢
   apply (Valid.valid_iff).mpr
   intro v
   have hiff : ⟦ϕ ↔ ψ , v⟧ = true := (Valid.valid_iff.mp h) v
-  rw [show ⟦ϕ ↔ ψ , v⟧ = (⟦ϕ , v⟧ == ⟦ψ , v⟧) by rfl] at hiff
+  iterate rw [Val.eval] at hiff
   cases hϕ : ⟦ϕ , v⟧ <;> cases hψ : ⟦ψ , v⟧
   · rw [hϕ, hψ] at hiff
-    rw [show ⟦¬ϕ ↔ ¬ψ , v⟧ = (⟦¬ϕ , v⟧ == ⟦¬ψ , v⟧) by rfl]
-    rw [show ⟦¬ϕ , v⟧ = !(⟦ϕ , v⟧) by rfl, hϕ]
-    rw [show ⟦¬ψ , v⟧ = !(⟦ψ , v⟧) by rfl, hψ]
+    iterate rw [Val.eval]
+    rw [hϕ, hψ]
     rfl
   · rw [hϕ, hψ] at hiff
-    cases hiff
+    exact False.elim (Bool.false_ne_true hiff)
   · rw [hϕ, hψ] at hiff
-    cases hiff
+    exact False.elim (Bool.false_ne_true hiff)
   · rw [hϕ, hψ] at hiff
-    rw [show ⟦¬ϕ ↔ ¬ψ , v⟧ = (⟦¬ϕ , v⟧ == ⟦¬ψ , v⟧) by rfl]
-    rw [show ⟦¬ϕ , v⟧ = !(⟦ϕ , v⟧) by rfl, hϕ]
-    rw [show ⟦¬ψ , v⟧ = !(⟦ψ , v⟧) by rfl, hψ]
+    iterate rw [Val.eval]
+    rw [hϕ, hψ]
     rfl
 
-@[simp]
 lemma iff_conjunction {ϕ₁ ϕ₂ ψ₁ ψ₂ : Formula α}
     (h₁ : ϕ₁ ⟚ ψ₁) (h₂ : ϕ₂ ⟚ ψ₂) :
     (ϕ₁ ∧ ϕ₂) ⟚ (ψ₁ ∧ ψ₂) := by

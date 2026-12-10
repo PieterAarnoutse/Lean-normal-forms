@@ -38,9 +38,6 @@ inductive Formula (α : Type u) where
 
 namespace Formula
 
-/-- Coercion from atoms to formulas. -/
-instance : Coe (α) (Formula α) := ⟨var⟩
-
 /-- Notation for negation of formulas. -/
 prefix:40 "¬ " => neg
 /-- Notation for conjunction of formulas. -/

@@ -1,5 +1,5 @@
-import NormalForms.Basic
-import NormalForms.NormalForms_Mutual
+import NormalForms.Syntax
+import NormalForms.NormalForms
 import NormalForms.Semantics
 
 universe u
@@ -20,69 +20,61 @@ private theorem toNNF_sound_pair (φ : Formula α) :
     · exact ih.2
     · intro v
       rw [Formula.toNNFNeg_neg]
-      change Bool.not (Bool.not ⟦ψ, v⟧) = ⟦ψ.toNNF, v⟧
+      iterate rw [Val.eval]
       rw [← ih.1 v]
       cases hψ : ⟦ψ, v⟧ <;> rfl
   | conj ψ χ ihψ ihχ =>
     constructor
     · intro v
-      change (⟦ψ, v⟧ && ⟦χ, v⟧) =
-        (⟦ψ.toNNF, v⟧ && ⟦χ.toNNF, v⟧)
+      rw [Formula.toNNF_conj, NNF.toFormula]
+      iterate rw [Val.eval]
       rw [ihψ.1 v, ihχ.1 v]
     · intro v
       rw [Formula.toNNFNeg_conj, NNF.toFormula]
-      change Bool.not (⟦ψ, v⟧ && ⟦χ, v⟧) =
-        (⟦Formula.toNNFNeg ψ, v⟧ || ⟦Formula.toNNFNeg χ, v⟧)
+      iterate rw [Val.eval]
       rw [← ihψ.2 v, ← ihχ.2 v]
-      rw [show ⟦Formula.neg ψ, v⟧ = Bool.not ⟦ψ, v⟧ by rfl]
-      rw [show ⟦Formula.neg χ, v⟧ = Bool.not ⟦χ, v⟧ by rfl]
+      iterate rw [Val.eval]
       cases hψ : ⟦ψ, v⟧ <;> cases hχ : ⟦χ, v⟧ <;> rfl
   | disj ψ χ ihψ ihχ =>
     constructor
     · intro v
-      change (⟦ψ, v⟧ || ⟦χ, v⟧) =
-        (⟦ψ.toNNF, v⟧ || ⟦χ.toNNF, v⟧)
+      rw [Formula.toNNF_disj, NNF.toFormula]
+      iterate rw [Val.eval]
       rw [ihψ.1 v, ihχ.1 v]
     · intro v
       rw [Formula.toNNFNeg_disj, NNF.toFormula]
-      change Bool.not (⟦ψ, v⟧ || ⟦χ, v⟧) =
-        (⟦Formula.toNNFNeg ψ, v⟧ && ⟦Formula.toNNFNeg χ, v⟧)
+      iterate rw [Val.eval]
       rw [← ihψ.2 v, ← ihχ.2 v]
-      rw [show ⟦Formula.neg ψ, v⟧ = Bool.not ⟦ψ, v⟧ by rfl]
-      rw [show ⟦Formula.neg χ, v⟧ = Bool.not ⟦χ, v⟧ by rfl]
+      iterate rw [Val.eval]
       cases hψ : ⟦ψ, v⟧ <;> cases hχ : ⟦χ, v⟧ <;> rfl
   | imp ψ χ ihψ ihχ =>
     constructor
     · intro v
-      change (!⟦ψ, v⟧ || ⟦χ, v⟧) =
-        (⟦Formula.toNNFNeg ψ, v⟧ || ⟦χ.toNNF, v⟧)
+      rw [Formula.toNNF_imp, NNF.toFormula]
+      iterate rw [Val.eval]
       rw [← ihψ.2 v, ← ihχ.1 v]
       rfl
     · intro v
       rw [Formula.toNNFNeg_imp, NNF.toFormula]
-      change Bool.not (Bool.not ⟦ψ, v⟧ || ⟦χ, v⟧) =
-        (⟦Formula.toNNF ψ, v⟧ && ⟦Formula.toNNFNeg χ, v⟧)
+      iterate rw [Val.eval]
       rw [← ihψ.1 v, ← ihχ.2 v]
-      rw [show ⟦Formula.neg χ, v⟧ = Bool.not ⟦χ, v⟧ by rfl]
+      iterate rw [Val.eval]
       cases hψ : ⟦ψ, v⟧ <;> cases hχ : ⟦χ, v⟧ <;> rfl
   | iff ψ χ ihψ ihχ =>
     constructor
     · intro v
-      change (⟦ψ, v⟧ == ⟦χ, v⟧) =
-        ((⟦Formula.toNNFNeg ψ, v⟧ || ⟦χ.toNNF, v⟧) &&
-          (⟦Formula.toNNFNeg χ, v⟧ || ⟦ψ.toNNF, v⟧))
+      rw [Formula.toNNF_iff, NNF.toFormula]
+      iterate rw [NNF.toFormula]
+      iterate rw [Val.eval]
       rw [← ihψ.2 v, ← ihχ.1 v, ← ihχ.2 v, ← ihψ.1 v]
-      rw [show ⟦Formula.neg ψ, v⟧ = Bool.not ⟦ψ, v⟧ by rfl]
-      rw [show ⟦Formula.neg χ, v⟧ = Bool.not ⟦χ, v⟧ by rfl]
+      iterate rw [Val.eval]
       cases hψ : ⟦ψ, v⟧ <;> cases hχ : ⟦χ, v⟧ <;> rfl
     · intro v
       rw [Formula.toNNFNeg_iff, NNF.toFormula]
-      change Bool.not (⟦ψ, v⟧ == ⟦χ, v⟧) =
-        ((⟦Formula.toNNF ψ, v⟧ && ⟦Formula.toNNFNeg χ, v⟧) ||
-          (⟦Formula.toNNF χ, v⟧ && ⟦Formula.toNNFNeg ψ, v⟧))
+      iterate rw [NNF.toFormula]
+      iterate rw [Val.eval]
       rw [← ihψ.1 v, ← ihχ.2 v, ← ihχ.1 v, ← ihψ.2 v]
-      rw [show ⟦Formula.neg ψ, v⟧ = Bool.not ⟦ψ, v⟧ by rfl]
-      rw [show ⟦Formula.neg χ, v⟧ = Bool.not ⟦χ, v⟧ by rfl]
+      iterate rw [Val.eval]
       cases hψ : ⟦ψ, v⟧ <;> cases hχ : ⟦χ, v⟧ <;> rfl
 
 theorem toNNF_sound (φ : Formula α) (v : Val α) :
@@ -117,24 +109,9 @@ theorem distributeClauseCNF_sound (dc : DC α) (c : CNF α) (v : Val α) :
           (CNF.toFormula (CNF.distributeClause dc right)), v⟧ =
         ⟦Formula.disj (DC.toFormula dc)
           (Formula.conj (CNF.toFormula left) (CNF.toFormula right)), v⟧
-      rw [show
-        ⟦Formula.conj
-          (CNF.toFormula (CNF.distributeClause dc left))
-          (CNF.toFormula (CNF.distributeClause dc right)), v⟧ =
-            (⟦CNF.toFormula (CNF.distributeClause dc left), v⟧ &&
-              ⟦CNF.toFormula (CNF.distributeClause dc right), v⟧) by rfl]
-      rw [show
-        ⟦Formula.disj (DC.toFormula dc)
-          (Formula.conj (CNF.toFormula left) (CNF.toFormula right)), v⟧ =
-            (⟦DC.toFormula dc, v⟧ ||
-              (⟦CNF.toFormula left, v⟧ && ⟦CNF.toFormula right, v⟧)) by rfl]
+      iterate rw [Val.eval]
       rw [ihLeft, ihRight]
-      rw [show
-        ⟦Formula.disj (DC.toFormula dc) (CNF.toFormula left), v⟧ =
-          (⟦DC.toFormula dc, v⟧ || ⟦CNF.toFormula left, v⟧) by rfl]
-      rw [show
-        ⟦Formula.disj (DC.toFormula dc) (CNF.toFormula right), v⟧ =
-          (⟦DC.toFormula dc, v⟧ || ⟦CNF.toFormula right, v⟧) by rfl]
+      iterate rw [Val.eval]
       cases hdc : ⟦DC.toFormula dc, v⟧ <;>
         cases hleft : ⟦CNF.toFormula left, v⟧ <;>
         cases hright : ⟦CNF.toFormula right, v⟧ <;> decide
@@ -180,11 +157,7 @@ theorem NNF_toCNF_sound (n : NNF α) (v : Val α) :
         ⟦CNF.toFormula
           (CNF.distributeDisj (NNF.toCNF left) (NNF.toCNF right)), v⟧
       rw [distributeDisjCNF_sound]
-      rw [show
-        ⟦Formula.disj (CNF.toFormula (NNF.toCNF left))
-          (CNF.toFormula (NNF.toCNF right)), v⟧ =
-            (⟦CNF.toFormula (NNF.toCNF left), v⟧ ||
-              ⟦CNF.toFormula (NNF.toCNF right), v⟧) by rfl]
+      iterate rw [Val.eval]
       rw [ihLeft, ihRight]
 
 theorem CNF_eqv (φ : Formula α) : φ ⟚ φ.toCNF := by
@@ -235,11 +208,7 @@ theorem distributeConjDNF_sound (left right : DNF α) (v : Val α) :
         ((⟦DNF.toFormula p, v⟧ || ⟦DNF.toFormula q, v⟧) &&
           ⟦DNF.toFormula right, v⟧)
       rw [ihP, ihQ]
-      change
-        ((⟦DNF.toFormula p, v⟧ && ⟦DNF.toFormula right, v⟧) ||
-          (⟦DNF.toFormula q, v⟧ && ⟦DNF.toFormula right, v⟧)) =
-        ((⟦DNF.toFormula p, v⟧ || ⟦DNF.toFormula q, v⟧) &&
-          ⟦DNF.toFormula right, v⟧)
+      iterate rw [Val.eval]
       cases hp : ⟦DNF.toFormula p, v⟧ <;>
         cases hq : ⟦DNF.toFormula q, v⟧ <;>
         cases hr : ⟦DNF.toFormula right, v⟧ <;>
@@ -257,11 +226,7 @@ theorem NNF_toDNF_sound (n : NNF α) (v : Val α) :
         ⟦DNF.toFormula
           (DNF.distributeConj (NNF.toDNF left) (NNF.toDNF right)), v⟧
       rw [distributeConjDNF_sound]
-      rw [show
-        ⟦Formula.conj (DNF.toFormula (NNF.toDNF left))
-          (DNF.toFormula (NNF.toDNF right)), v⟧ =
-            (⟦DNF.toFormula (NNF.toDNF left), v⟧ &&
-              ⟦DNF.toFormula (NNF.toDNF right), v⟧) by rfl]
+      iterate rw [Val.eval]
       rw [ihLeft, ihRight]
   | disj left right ihLeft ihRight =>
       change

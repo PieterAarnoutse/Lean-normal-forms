@@ -1,4 +1,4 @@
-import NormalForms.NormalForms_tussentype
+import NormalForms.NormalForms
 set_option linter.style.longLine false
 
 universe u v
