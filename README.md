@@ -2,60 +2,46 @@
 
 A Lean 4 formalization of normal forms for classical propositional logic.
 
-The project contains:
+The project defines literals and three negation-sensitive normal-form
+representations:
 
-- Literals, negation normal form (NNF), conjunctive normal form (CNF),
-  disjunctive normal form (DNF), conjunction clauses, and disjunction clauses.
-- Conversions from propositional formulas to NNF, CNF, and DNF.
-- Reconstruction of normal forms as ordinary propositional formulas.
-- Boolean semantics for formulas and normal forms.
-- Proofs that NNF, CNF, and DNF conversions preserve truth values.
-- Idempotence reduction, commutativity sorting, and clause-completion helpers.
+- Negation normal form (NNF)
+- Conjunctive normal form (CNF)
+- Disjunctive normal form (DNF)
+
+It converts general propositional formulas into these representations and
+proves that the conversions preserve Boolean semantics.
 
 ## Normal-form representations
 
-Normal forms are implemented in
-[`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean).
-Their types are separate from the general propositional syntax:
+[`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean) defines:
 
-| Type | Meaning |
+| Type | Representation |
 | --- | --- |
-| `Lit α` | A positive or negated atom |
-| `CC α` | A conjunction clause, or list of literals |
-| `DC α` | A disjunction clause, or list of literals |
-| `NNF α` | Negations occur only directly before atoms |
+| `Lit α` | A positive or negated propositional atom |
+| `CC α` | A conjunction clause: literals combined by conjunction |
+| `DC α` | A disjunction clause: literals combined by disjunction |
+| `NNF α` | A formula in which negation occurs only on atoms |
 | `CNF α` | A conjunction of disjunction clauses |
 | `DNF α` | A disjunction of conjunction clauses |
 
-Each representation provides `toFormula`, and each normal-form type is
-coercible to `Formula α`:
+Normal forms can be reconstructed as ordinary formulas with `toFormula`.
+The `Lit`, `CC`, `DC`, `NNF`, `CNF`, and `DNF` types also have readable
+`ToString` instances.
 
-```lean
-example (n : NNF α) : Formula α := n
-example (n : CNF α) : Formula α := n
-example (n : DNF α) : Formula α := n
-```
+## Converting a formula
 
-The representations also have `ToString` instances for readable output.
-
-## Converting formulas
-
-Import the normal-form module:
+Import the mutually recursive normal-form implementation:
 
 ```lean
 import NormalForms.NormalForms
 ```
 
-The mutually recursive implementation exposes:
+The main conversion functions are:
 
-```lean
-Formula.toNNF  (φ : Formula α) : NNF α
-Formula.toCNF  (φ : Formula α) : CNF α
-Formula.toDNF  (φ : Formula α) : DNF α
-```
-
-It also exposes `Formula.toNNFNeg`, which converts a formula from a context
-where it is negated.
+- `Formula.toNNF`
+- `Formula.toCNF`
+- `Formula.toDNF`
 
 For example:
 
@@ -68,7 +54,7 @@ def phi : Formula Nat :=
 #eval phi.toDNF
 ```
 
-The conversion can also be reconstructed as an ordinary formula:
+Each conversion can be reconstructed as a formula:
 
 ```lean
 #eval phi.toNNF.toFormula
@@ -78,179 +64,121 @@ The conversion can also be reconstructed as an ordinary formula:
 
 ## Conversion pipeline
 
-The mutually recursive implementation follows this pipeline:
+The mutual implementation:
 
-1. Translate `imp` and `iff`.
-2. Push negation through conjunction and disjunction.
-3. Keep negation only on atoms to obtain NNF.
-4. Distribute disjunction over conjunction to obtain CNF.
-5. Distribute conjunction over disjunction to obtain DNF.
+1. Eliminates implication and bi-implication.
+2. Pushes negation through conjunction and disjunction.
+3. Produces NNF, where every negation is applied directly to an atom.
+4. Distributes disjunction over conjunction to produce CNF.
+5. Distributes conjunction over disjunction to produce DNF.
 
-Implication is handled by
+Implication becomes `¬φ ∨ ψ`, and bi-implication becomes
+`(¬φ ∨ ψ) ∧ (¬ψ ∨ φ)`.
 
-```text
-φ → ψ  :=  ¬φ ∨ ψ
-```
+The positive and negated conversion functions are mutually recursive:
 
-and bi-implication by
+- `Formula.toNNF` converts the formula itself.
+- `Formula.toNNFNeg` converts a formula occurring under negation.
 
-```text
-φ ↔ ψ  :=  (¬φ ∨ ψ) ∧ (¬ψ ∨ φ)
-```
+This mutual structure lets De Morgan transformations be applied directly while
+constructing NNF.
 
-The NNF implementation is mutual because conversion of a formula and conversion
-of its negation interact:
+## CNF and DNF
 
-```lean
-mutual
-  def toNNF : Formula α → NNF α
-  def toNNFNeg : Formula α → NNF α
-end
-```
+NNF can be distributed into either normal form:
 
-`NNF.toCNF` and `NNF.toDNF` then distribute the remaining operators into
-clause structures.
+- `NNF.toCNF` applies clause distribution and returns a conjunction of
+  disjunction clauses.
+- `NNF.toDNF` applies the corresponding distribution and returns a disjunction
+  of conjunction clauses.
 
-## CNF and DNF distribution
+The CNF and DNF types have separate clause types and distribution functions,
+which preserve the structure of the converted normal form.
 
-CNF is represented as conjunctions of `DC` disjunction clauses.
-Disjunction with a CNF expression uses clause distribution:
-
-```lean
-CNF.distributeClause dc cnf
-CNF.distributeDisj left right
-NNF.toCNF nnf
-```
-
-DNF is represented as disjunctions of `CC` conjunction clauses.
-Conjunction with a DNF expression uses matching distribution:
-
-```lean
-DNF.distributeClause cc dnf
-DNF.distributeConj left right
-NNF.toDNF nnf
-```
-
-These operations preserve the Boolean meaning of the two constituent normal
-forms.
-
-## Alternative `NAFormula` implementation
+## Alternative implementation
 
 [`NormalForms/NAFormula/NormalForms_NAFormula.lean`](NormalForms/NAFormula/NormalForms_NAFormula.lean)
-provides a separate conversion route using an intermediate `NAFormula` type:
+provides an alternative conversion route:
 
 ```text
 Formula → NAFormula → NNF → CNF
                          ↘ DNF
 ```
 
-It exposes the same public normal-form result types and conversion names:
+This implementation uses `NAFormula` as an intermediate representation, while
+the main implementation in
+[`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean) converts directly
+between formulas and NNF through mutually recursive functions.
 
-```lean
-Formula.toNAFormula
-Formula.toNNF
-Formula.toCNF
-Formula.toDNF
-```
-
-The alternative implementation is useful for comparing conversion strategies.
-Downstream code should use one implementation consistently rather than mixing
-its values with those from `NormalForms.NormalForms`.
+Both implementations expose `toNNF`, `toCNF`, and `toDNF`, and both use the
+same `Lit`, `CC`, `DC`, `CNF`, `DNF`, and `NNF` result types. Downstream code
+should not mix the conversion implementations without a clear reason.
 
 ## Semantics
 
-The Boolean semantics are defined in
-[`NormalForms/Semantics.lean`](NormalForms/Semantics.lean).
+[`NormalForms/Semantics.lean`](NormalForms/Semantics.lean) defines
+`Val α`, a function from propositional atoms to `Bool`. `Val.eval` evaluates
+formulas under a valuation.
 
-`Val α` maps propositional atoms to `Bool`:
+The semantics module also defines:
 
-```lean
-abbrev Val (α : Type u) := α → Bool
-```
-
-Evaluate a formula with:
-
-```lean
-Val.eval φ valuation
-⟦φ, valuation⟧
-```
-
-The semantics module also defines satisfaction, logical consequence,
-validity, and logical equivalence:
-
-- `Sat Γ`
-- `Γ ⊨ φ`
-- `Valid φ`
-- `φ ⟚ ψ`
+- `Sat Γ`: satisfiability of a set of formulas.
+- `Γ ⊨ φ`: logical consequence.
+- `Valid φ`: validity under every valuation.
+- `φ ⟚ ψ`: logical equivalence.
 
 ## Soundness proofs
 
-The normal-form conversions are proved semantically sound.
-
-The mutual implementation is proved in
+The normal-form conversions are not merely syntactic transformations.
+Their semantic soundness is proved in
 [`NormalForms/Equivalence.lean`](NormalForms/Equivalence.lean):
 
-- NNF conversion preserves evaluation.
-- CNF conversion preserves evaluation.
-- DNF conversion preserves evaluation.
-- Conversions preserve logical equivalence.
+- NNF preserves the truth value of every formula.
+- CNF preserves the truth value of every formula.
+- DNF preserves the truth value of every formula.
+- NNF, CNF, and DNF are logically equivalent to their source formulas.
 
-Typical proof shapes are:
+The corresponding proofs for the `NAFormula` implementation are in
+[`NormalForms/NAFormula/EquivalenceNAFormula.lean`](NormalForms/NAFormula/EquivalenceNAFormula.lean).
 
-```lean
-theorem toNNF_sound (φ : Formula α) (v : Val α) :
-    ⟦φ, v⟧ = ⟦φ.toNNF, v⟧
+These proofs establish semantic equivalence, not syntactic equality.
 
-theorem CNF_eqv (φ : Formula α) :
-    φ ⟚ φ.toCNF
+## Experimental canonicalization
 
-theorem DNF_eqv (φ : Formula α) :
-    φ ⟚ φ.toDNF
-```
+[`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean) is
+currently incomplete and incorrect. It contains experiments for idempotence
+reduction, commutativity sorting, and clause completion, but it should not yet
+be used as a canonicalization implementation.
 
-The intermediate implementation has matching proofs in
-[`NormalForms/NAFormula/EquivalenceNAFormula.lean`](NormalForms/NAFormula/EquivalenceNAFormula.lean),
-including `CNF_sound` and `DNF_sound`.
+In particular:
 
-These proofs establish semantic equivalence. They do not claim that two
-different normal-form trees are syntactically identical.
+- `idpotRed` is not a complete normal-form canonicalizer.
+- `idcomRed` is not a validated canonical or canonicalizing representation.
+- `maxForm` and the clause-completion helpers are unfinished.
+- No reliable uniqueness or correctness guarantee should currently be inferred
+  from this module.
 
-## Normalization helpers
-
-[`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean)
-provides helper operations for formula and normal-form representations:
-
-```lean
-Formula.idpotRed (Formula.toDNF phi)
-Formula.idcomRed (Formula.toDNF phi)
-Formula.maxForm (Formula.toDNF phi)
-```
-
-- `idpotRed` removes repeated adjacent terms.
-- `idcomRed` combines idempotence and commutativity normalization.
-- `maxForm` completes clauses over atoms found in the input.
-
-For each helper, the implementation preserves the input type when an instance
-is provided. These helpers are not currently documented as canonical
-representations unless their stronger canonicality properties are proved.
+The normal-form conversions and their soundness proofs should be used instead.
+The canonicalization module should be treated as work in progress and reviewed
+before any of its functions are used in downstream code.
 
 ## Project structure
 
-- [`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean): mutually
-  recursive NNF, CNF, and DNF representations and conversions.
-- [`NormalForms/Syntax.lean`](NormalForms/Syntax.lean): formula syntax,
-  complexity, variables, subformulas, and substitution.
-- [`NormalForms/Semantics.lean`](NormalForms/Semantics.lean): valuations,
-  Boolean evaluation, consequence, validity, and equivalence.
+- [`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean): normal-form
+  types and the mutually recursive conversion implementation.
 - [`NormalForms/Equivalence.lean`](NormalForms/Equivalence.lean): soundness
-  proofs for the mutually recursive implementation.
-- [`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean):
-  normalization and clause-completion helpers.
+  proofs for the mutual implementation.
 - [`NormalForms/NAFormula/NormalForms_NAFormula.lean`](NormalForms/NAFormula/NormalForms_NAFormula.lean):
-  intermediate-representation implementation.
+  intermediate-representation conversion implementation.
 - [`NormalForms/NAFormula/EquivalenceNAFormula.lean`](NormalForms/NAFormula/EquivalenceNAFormula.lean):
-  soundness proofs for the intermediate-representation implementation.
-- [`Example.lean`](Example.lean): runnable conversion examples.
+  soundness proofs for the intermediate implementation.
+- [`NormalForms/Syntax.lean`](NormalForms/Syntax.lean): general formula syntax,
+  variables, subformulas, complexity, and substitution.
+- [`NormalForms/Semantics.lean`](NormalForms/Semantics.lean): valuations,
+  evaluation, satisfaction, consequence, validity, and equivalence.
+- [`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean):
+  unfinished and currently incorrect canonicalization experiments.
+- [`Example.lean`](Example.lean): runnable normal-form conversion examples.
 
 ## Requirements
 
@@ -258,8 +186,8 @@ representations unless their stronger canonicality properties are proved.
 - mathlib4 `v4.29.0-rc4`
 - Lake, normally included with Lean
 
-The exact versions are pinned by
-[`lean-toolchain`](lean-toolchain) and [`lakefile.toml`](lakefile.toml).
+The versions are pinned in [`lean-toolchain`](lean-toolchain) and
+[`lakefile.toml`](lakefile.toml).
 
 ## Build
 
@@ -275,12 +203,14 @@ Run the conversion examples:
 lake env lean Example.lean
 ```
 
-Compile the normal-form modules directly:
+Compile the normal-form implementation and proof modules:
 
 ```sh
 lake env lean NormalForms/NormalForms.lean
 lake env lean NormalForms/Equivalence.lean
-lake env lean NormalForms/Canon_Functions.lean
 lake env lean NormalForms/NAFormula/NormalForms_NAFormula.lean
 lake env lean NormalForms/NAFormula/EquivalenceNAFormula.lean
 ```
+
+Do not rely on the build status of `NormalForms/Canon_Functions.lean` as
+validation of canonicalization correctness.
