@@ -1,5 +1,5 @@
 import NormalForms.Syntax
-import NormalForms.NormalForms.NAFormula.NormalForms_NAFormula
+import NormalForms.NAFormula.NormalForms_NAFormula
 import NormalForms.Semantics
 
 universe u

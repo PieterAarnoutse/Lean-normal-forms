@@ -46,20 +46,20 @@ The main conversion functions are:
 For example:
 
 ```lean
-def phi : Formula Nat :=
+def example : Formula Nat :=
   var 0 ∧ (var 1 ∨ neg (var 2))
 
-#eval phi.toNNF
-#eval phi.toCNF
-#eval phi.toDNF
+#eval example.toNNF
+#eval example.toCNF
+#eval example.toDNF
 ```
 
 Each conversion can be reconstructed as a formula:
 
 ```lean
-#eval phi.toNNF.toFormula
-#eval phi.toCNF.toFormula
-#eval phi.toDNF.toFormula
+#eval example.toNNF.toFormula
+#eval example.toCNF.toFormula
+#eval example.toDNF.toFormula
 ```
 
 ## Conversion pipeline
@@ -152,8 +152,8 @@ be used as a canonicalization implementation.
 
 In particular:
 
-- `idpotRed` is not a complete normal-form canonicalizer.
-- `idcomRed` is not a validated canonical or canonicalizing representation.
+- `idpotRed` is not a complete idempotence-based normal-form canonicalizer.
+- `idcomRed` is not a validated canonical or canonicalizing commutative representation.
 - `maxForm` and the clause-completion helpers are unfinished.
 - No reliable uniqueness or correctness guarantee should currently be inferred
   from this module.
@@ -164,6 +164,10 @@ before any of its functions are used in downstream code.
 
 ## Project structure
 
+- [`NormalForms/Syntax.lean`](NormalForms/Syntax.lean): general formula syntax,
+  variables, subformulas, complexity, and substitution.
+- [`NormalForms/Semantics.lean`](NormalForms/Semantics.lean): valuations,
+  evaluation, satisfaction, consequence, validity, and equivalence.
 - [`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean): normal-form
   types and the mutually recursive conversion implementation.
 - [`NormalForms/Equivalence.lean`](NormalForms/Equivalence.lean): soundness
@@ -172,10 +176,6 @@ before any of its functions are used in downstream code.
   intermediate-representation conversion implementation.
 - [`NormalForms/NAFormula/EquivalenceNAFormula.lean`](NormalForms/NAFormula/EquivalenceNAFormula.lean):
   soundness proofs for the intermediate implementation.
-- [`NormalForms/Syntax.lean`](NormalForms/Syntax.lean): general formula syntax,
-  variables, subformulas, complexity, and substitution.
-- [`NormalForms/Semantics.lean`](NormalForms/Semantics.lean): valuations,
-  evaluation, satisfaction, consequence, validity, and equivalence.
 - [`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean):
   unfinished and currently incorrect canonicalization experiments.
 - [`Example.lean`](Example.lean): runnable normal-form conversion examples.
