@@ -12,6 +12,8 @@ representations:
 It converts general propositional formulas into these representations and
 proves that the conversions preserve Boolean semantics.
 
+See the [documentation](documentation.pdf) for definitions and design choices.
+
 ## Normal-form representations
 
 [`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean) defines:
@@ -31,10 +33,10 @@ The `Lit`, `CC`, `DC`, `NNF`, `CNF`, and `DNF` types also have readable
 
 ## Converting a formula
 
-Import the mutually recursive normal-form implementation:
+Import the library (the mutually recursive implementation and its proofs):
 
 ```lean
-import NormalForms.NormalForms
+import NormalForms
 ```
 
 The main conversion functions are:
@@ -46,20 +48,22 @@ The main conversion functions are:
 For example:
 
 ```lean
-def example : Formula Nat :=
+open Formula
+
+def sample : Formula Nat :=
   var 0 ∧ (var 1 ∨ neg (var 2))
 
-#eval example.toNNF
-#eval example.toCNF
-#eval example.toDNF
+#eval sample.toNNF
+#eval sample.toCNF
+#eval sample.toDNF
 ```
 
 Each conversion can be reconstructed as a formula:
 
 ```lean
-#eval example.toNNF.toFormula
-#eval example.toCNF.toFormula
-#eval example.toDNF.toFormula
+#eval sample.toNNF.toFormula
+#eval sample.toCNF.toFormula
+#eval sample.toDNF.toFormula
 ```
 
 ## Conversion pipeline
@@ -110,9 +114,9 @@ the main implementation in
 [`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean) converts directly
 between formulas and NNF through mutually recursive functions.
 
-Both implementations expose `toNNF`, `toCNF`, and `toDNF`, and both use the
-same `Lit`, `CC`, `DC`, `CNF`, `DNF`, and `NNF` result types. Downstream code
-should not mix the conversion implementations without a clear reason.
+Both implementations expose `toNNF`, `toCNF`, and `toDNF`. Each declares its own
+`Lit`, `CC`, `DC`, `CNF`, `DNF`, and `NNF` types under the same names, so the two
+cannot be imported into the same file.
 
 ## Semantics
 
@@ -139,46 +143,34 @@ Their semantic soundness is proved in
 - NNF, CNF, and DNF are logically equivalent to their source formulas.
 
 The corresponding proofs for the `NAFormula` implementation are in
-[`NormalForms/NAFormula/EquivalenceNAFormula.lean`](NormalForms/NAFormula/EquivalenceNAFormula.lean).
+[`NormalForms/NAFormula/Equivalence_NAFormula.lean`](NormalForms/NAFormula/Equivalence_NAFormula.lean).
 
 These proofs establish semantic equivalence, not syntactic equality.
 
-## Experimental canonicalization
-
-[`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean) is
-currently incomplete and incorrect. It contains experiments for idempotence
-reduction, commutativity sorting, and clause completion, but it should not yet
-be used as a canonicalization implementation.
-
-In particular:
-
-- `idpotRed` is not a complete idempotence-based normal-form canonicalizer.
-- `idcomRed` is not a validated canonical or canonicalizing commutative representation.
-- `maxForm` and the clause-completion helpers are unfinished.
-- No reliable uniqueness or correctness guarantee should currently be inferred
-  from this module.
-
-The normal-form conversions and their soundness proofs should be used instead.
-The canonicalization module should be treated as work in progress and reviewed
-before any of its functions are used in downstream code.
-
 ## Project structure
 
-- [`NormalForms/Syntax.lean`](NormalForms/Syntax.lean): general formula syntax,
-  variables, subformulas, complexity, and substitution.
-- [`NormalForms/Semantics.lean`](NormalForms/Semantics.lean): valuations,
-  evaluation, satisfaction, consequence, validity, and equivalence.
-- [`NormalForms/NormalForms.lean`](NormalForms/NormalForms.lean): normal-form
-  types and the mutually recursive conversion implementation.
-- [`NormalForms/Equivalence.lean`](NormalForms/Equivalence.lean): soundness
-  proofs for the mutual implementation.
-- [`NormalForms/NAFormula/NormalForms_NAFormula.lean`](NormalForms/NAFormula/NormalForms_NAFormula.lean):
-  intermediate-representation conversion implementation.
-- [`NormalForms/NAFormula/EquivalenceNAFormula.lean`](NormalForms/NAFormula/EquivalenceNAFormula.lean):
-  soundness proofs for the intermediate implementation.
-- [`NormalForms/Canon_Functions.lean`](NormalForms/Canon_Functions.lean):
-  unfinished and currently incorrect canonicalization experiments.
-- [`Example.lean`](Example.lean): runnable normal-form conversion examples.
+```text
+.
+├── Example.lean          # runnable conversion examples
+├── NormalForms.lean      # library root
+├── documentation.tex     # documentation source (LuaLaTeX)
+├── documentation.pdf     # compiled documentation
+├── lakefile.toml         # Lake configuration, mathlib dependency
+├── lean-toolchain        # pinned Lean version
+└── NormalForms/
+    ├── Syntax.lean       # formula syntax and basic operations
+    ├── Semantics.lean    # valuations, consequence, equivalence
+    ├── NormalForms.lean  # normal-form types and conversions
+    ├── Equivalence.lean  # soundness proofs
+    └── NAFormula/
+        ├── NormalForms_NAFormula.lean  # conversions via NAFormula
+        └── Equivalence_NAFormula.lean  # their soundness proofs
+```
+
+Experimental, unfinished and currently incorrect canonicalization functions
+(`Canon_Functions.lean`) are kept on the
+[`clause-type-approach`](https://github.com/PieterAarnoutse/Lean-normal-forms/tree/clause-type-approach)
+branch.
 
 ## Requirements
 
@@ -191,26 +183,9 @@ The versions are pinned in [`lean-toolchain`](lean-toolchain) and
 
 ## Build
 
-Retrieve dependencies:
-
 ```sh
-lake exe cache get
+lake exe cache get                # download prebuilt mathlib
+lake build                        # main implementation and proofs
+lake build NormalForms.NAFormula.Equivalence_NAFormula   # alternative implementation
+lake env lean Example.lean        # run the examples
 ```
-
-Run the conversion examples:
-
-```sh
-lake env lean Example.lean
-```
-
-Compile the normal-form implementation and proof modules:
-
-```sh
-lake env lean NormalForms/NormalForms.lean
-lake env lean NormalForms/Equivalence.lean
-lake env lean NormalForms/NAFormula/NormalForms_NAFormula.lean
-lake env lean NormalForms/NAFormula/EquivalenceNAFormula.lean
-```
-
-Do not rely on the build status of `NormalForms/Canon_Functions.lean` as
-validation of canonicalization correctness.
