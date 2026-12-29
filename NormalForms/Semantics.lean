@@ -2,6 +2,13 @@ import NormalForms.Syntax
 import Mathlib.Data.Set.Basic
 set_option linter.style.longLine false
 
+/-
+# Propositional semantics
+
+Valuations and formula evaluation, together with satisfiability, logical consequence,
+validity and equivalence, and their basic properties.
+-/
+
 
 universe u
 

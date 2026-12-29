@@ -1,15 +1,13 @@
 import Mathlib.Data.Finset.Basic
---import Mathlib.Data.Finset.Sort
---import Mathlib.Order.Basic
 import Mathlib.Order.WellFounded
---import Mathlib.Data.String.Basic
+
 
 /-!
 # Propositional syntax
 
 This file defines the syntax of propositional formulas over a type of atoms, together
 with basic operations such as the variables and subformulas of a formula, syntactic
-complexity, substitution, and finite iterated conjunctions and disjunctions.
+complexity, substitution.
 
 -/
 
@@ -63,7 +61,6 @@ instance [ToString α] : Repr (Formula α) where
 instance [ToString α] : ToString (Formula α) where
   toString φ := toStringAux φ
 
--- Restanten die niet overbodig zijn
 
 /-- `varsList φ` is the list of propositional variables occurring in `φ`,
 with repetitions preserved and ordered by recursive traversal. -/

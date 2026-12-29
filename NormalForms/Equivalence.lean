@@ -2,6 +2,13 @@ import NormalForms.Syntax
 import NormalForms.NormalForms
 import NormalForms.Semantics
 
+/-!
+# Correctness of the normal-form conversions
+
+Proofs that the NNF, CNF and DNF conversions preserve truth under every valuation,
+and hence that each formula is equivalent to its normal forms.
+-/
+
 universe u
 
 variable {α : Type u}

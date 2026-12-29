@@ -1,5 +1,13 @@
 import NormalForms.Syntax
 
+/-!
+# Normal forms
+
+Types for literals, clauses, NNF, CNF and DNF, and the conversions from `Formula`
+to these forms. Negations are pushed inwards by the mutually recursive functions
+`Formula.toNNF` and `Formula.toNNFNeg`.
+-/
+
 universe u
 
 variable {α : Type u}

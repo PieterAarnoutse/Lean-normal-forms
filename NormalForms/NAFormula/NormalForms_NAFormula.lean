@@ -1,5 +1,12 @@
 import NormalForms.Syntax
 
+/-
+# Normal forms via arrow-free formulas
+
+An alternative to `NormalForms.NormalForms`: implications and bi-implications are first
+eliminated (`NAFormula`), after which negations are pushed inwards.
+-/
+
 universe u
 
 variable {α : Type u}
@@ -9,10 +16,6 @@ variable {α : Type u}
 inductive Lit (α : Type u) where
   | pos : α → Lit α
   | neg : α → Lit α
-/-  Mogelijke toevoeging:
-  | top : Lit α
-  | bot : Lit α
--/
 
 namespace Lit
 
