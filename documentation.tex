@@ -1,0 +1,271 @@
+% Compile using LuaLaTeX
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath, amsthm}
+
+\usepackage{fontspec}
+\directlua{
+  luaotfload.add_fallback("leanfallback", {
+    "DejaVu Sans:mode=node;",
+    "STIX Two Math:mode=node;",
+    "XITS Math:mode=node;"
+  })
+}
+\setmonofont{DejaVu Sans Mono}[Scale=0.82, RawFeature={fallback=leanfallback}]
+\usepackage{microtype}
+\usepackage{amssymb}
+\newcommand{\llbracket}{[\![}
+\newcommand{\rrbracket}{]\!]}
+\usepackage{fontspec}
+\newfontface\stixsym{STIX Two Math}
+\newcommand{\DashVDash}{\mathrel{\hbox{\stixsym\char"27DA}}}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+\usepackage{minted}
+\definecolor{leanbg}{HTML}{F7F7F9}
+\setminted{fontsize=\small, breaklines, bgcolor=leanbg, frame=lines}
+\newcommand{\lean}[1]{\mintinline{lean4}{#1}}
+
+\theoremstyle{definition}
+\newtheorem{decision}{Design decision}
+\newtheorem{pitfall}{Pitfall}
+\newtheorem{definition}{Definition}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{remark}
+\newtheorem*{note}{Note}
+
+\title{Normal forms implementation in Lean 4\\[0.3em]\large Lean-normal-forms}
+\author{Pieter Aarnoutse}
+\date{December 10, 2026}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\section{Overview}
+% ============================================================
+
+This Lean 4 package provides the types \texttt{NNF} (negation normal form), \texttt{CNF} (conjunctive normal form) and \texttt{DNF} (disjunctive normal form), functions to convert a \texttt{Formula} to these forms, and theorems proving the equivalence of these forms and the formulas they have been converted from.
+Furthermore, this project includes a second implementation, using an extra intermediate type \texttt{NAFormula} instead of a mutually recursive \texttt{toNNF} function.
+Lastly, a setup for canon functions exists on the \texttt{clause-type-approach} branch, but it is incomplete and currently also incorrect. It remains to be finished.
+
+\paragraph{Repository and versions.}\mbox{}\\
+Lean version: \texttt{v4.29.0-rc4};\\ Mathlib version: \texttt{v4.29.0-rc4};\\ GitHub repository: \url{https://github.com/PieterAarnoutse/Lean-normal-forms}.
+
+\paragraph{File structure.}
+\begin{itemize}[nosep]
+\item \path{Example.lean} --- Demonstrates formula construction and normal-form conversions.
+\item \path{README.md} --- Project documentation and usage examples.
+\item \path{documentation.tex} --- LaTeX source of the documentation (compile with LuaLaTeX).
+\item \path{documentation.pdf} --- Compiled documentation.
+\item \path{lakefile.toml} --- Lake project configuration and mathlib dependency.
+\item \path{lean-toolchain} --- Pinned Lean 4 toolchain version.
+\item \path{NormalForms.lean} --- Root module of the library; imports the main implementation and its proofs.
+\item \path{NormalForms/Syntax.lean} --- Defines propositional formula syntax and basic operations.
+\item \path{NormalForms/Semantics.lean} --- Defines valuations, formula evaluation, and semantic concepts.
+\item \path{NormalForms/NormalForms.lean} --- Implements literals and mutually recursive NNF, DNF, and CNF conversions.
+\item \path{NormalForms/Equivalence.lean} --- Proves soundness and logical equivalence for the normal-form conversions.
+\item \path{NormalForms/NAFormula/NormalForms_NAFormula.lean} --- Implements an intermediate \texttt{NAFormula} (No Arrow) representation and normal-form conversions.
+\item \path{NormalForms/NAFormula/Equivalence_NAFormula.lean} --- Proves soundness of the \texttt{NAFormula} conversions and normal forms.
+\end{itemize}
+
+% ============================================================
+\section{Logical definitions of normal forms}
+% ============================================================
+
+\subsection{Definition: Negation Normal Form (NNF)}
+A formula is in NNF when the negation operator ($\neg$) is only ever present as part of a literal (an atomic formula ($p$) or its negation ($\neg p$)). Furthermore, the only other operators present are conjunctions ($\wedge$) and disjunctions ($\vee$).
+\\
+Some examples of formulas in NNF:
+\begin{enumerate}
+  \item $p$
+  \item $\neg p \wedge q$
+  \item $(p \vee \neg q) \wedge (r \vee s)$
+  \item $(p \wedge \neg q) \vee (\neg r \wedge (s \vee \neg p))$
+\end{enumerate}
+
+\subsection{Definition: Conjunctive Normal Form (CNF)}
+A formula is in CNF when it is a conjunction of one or more clauses, with clauses being a disjunction of literals. A formula in CNF is therefore also always in NNF.
+\\
+Some examples of formulas in CNF:
+\begin{enumerate}
+  \item $p \vee q$
+  \item $p \wedge \neg q$
+  \item $(p \vee \neg q) \wedge (\neg p \vee r)$
+  \item $(p \vee q \vee \neg r) \wedge (\neg p \vee s) \wedge \neg q$
+\end{enumerate}
+
+\subsection{Definition: Disjunctive Normal Form (DNF)}
+A formula is in DNF when it is a disjunction of one or more clauses, with clauses being a conjunction of literals. A formula in DNF is therefore also always in NNF.
+\\
+Some examples of formulas in DNF:
+\begin{enumerate}
+  \item $p \wedge q$
+  \item $p \vee \neg q$
+  \item $(p \wedge \neg q) \vee (\neg p \wedge r)$
+  \item $(p \wedge q \wedge \neg r) \vee (\neg p \wedge s) \vee \neg q$
+\end{enumerate}
+
+% ============================================================
+\section{Lean files}
+% ============================================================
+\subsection{Definition of the \texttt{Formula} type: \texttt{Syntax.lean}}
+
+This file defines \texttt{Formula} as follows:
+\begin{minted}{lean4}
+inductive Formula (α : Type u) where
+  /-- An atomic formula. -/
+  | var  : α → Formula α
+  /-- Negation. -/
+  | neg  : Formula α → Formula α
+  /-- Conjunction. -/
+  | conj : Formula α → Formula α → Formula α
+  /-- Disjunction. -/
+  | disj : Formula α → Formula α → Formula α
+  /-- Implication. -/
+  | imp : Formula α → Formula α → Formula α
+  /-- Bi-implication. -/
+  | iff : Formula α → Formula α → Formula α
+  deriving DecidableEq, Ord
+\end{minted}
+Simply put, a \texttt{Formula} is an element of a certain type $\alpha$, with \texttt{var} applied to it, a negation of another formula, or a conjunction, disjunction, implication or bi-implication of two other formulas.
+\\
+This file also derives decidable equality and an ordering of formulas, cleaner notations for formulas (e.g.\ $\mathsf{var}\ \text{\texttt{"p"}} \wedge \mathsf{var}\ \text{\texttt{"q"}}$ instead of \texttt{conj (var "p") (var "q")}). It also provides methods for collecting all variables and subformulas of a formula, defining its syntactic complexity, and induction on formulas ordered by complexity. Finally, the file implements substitution, written $\varphi[i := \psi]$, which replaces every occurrence of the variable $i$ in $\varphi$ with $\psi$. The file additionally supplies readable string representations and simplification lemmas for variables, subformulas, complexity, and substitution.
+
+\subsection{Semantics of formulas: \texttt{Semantics.lean}}
+
+This file defines the semantics of formulas as follows:
+\begin{minted}{lean4}
+abbrev Val (α : Type u) := α → Bool
+
+def eval : Formula α → Val α → Bool
+  | Formula.var i, v    => v i
+  | Formula.neg φ , v   => !(eval φ v)
+  | Formula.conj φ ψ, v => ((eval φ v) && (eval ψ v))
+  | Formula.disj φ ψ, v => (eval φ v) || (eval ψ v)
+  | Formula.imp φ ψ, v  => !(eval φ v) || (eval ψ v)
+  | Formula.iff φ ψ, v  => (eval φ v) == (eval ψ v)
+
+def Sat (Γ : Set (Formula α)) : Prop :=
+  ∃ v : Val α, (∀ψ ∈ Γ, ⟦ψ , v⟧ = true)
+
+def Consequence (Γ : Set (Formula α)) (ϕ : Formula α) : Prop :=
+  ∀ v : Val α, (∀ ψ ∈ Γ, ⟦ψ , v⟧ = true) → (⟦ϕ , v⟧ = true)
+
+def Valid (ϕ : Formula α) : Prop :=
+  ∅ ⊨ ϕ
+
+def Eqv (ϕ ψ : Formula α) : Prop :=
+  ⊨ (ϕ ↔ ψ)
+\end{minted}
+\leavevmode
+A valuation \texttt{Val} assigns a Boolean to every variable, and \texttt{eval} computes the truth value of a formula under a valuation. A set of formulas is satisfiable (\texttt{Sat}) if some valuation makes all of its members true, and a formula is a logical consequence of a set (\texttt{Consequence}, written $\Gamma \models \varphi$) if every valuation satisfying the set also satisfies the formula. A formula is valid (\texttt{Valid}, written $\models \varphi$) if it is a consequence of the empty set, and two formulas are equivalent (\texttt{Eqv}, written $\varphi \DashVDash \psi$) if their bi-implication is valid.
+\\\\
+The file supplies the notation $\llbracket \varphi , v \rrbracket$ for evaluation, together with a coercion that lets a valuation be applied to a formula directly. It proves simplification lemmas stating when each connective evaluates to true or false, as well as bivalence. For satisfiability it proves monotonicity and the characterization of unsatisfiability, and for consequence it proves that $\Gamma \models \varphi$ holds exactly when $\Gamma \cup \{\neg\varphi\}$ is unsatisfiable, together with reflexivity, monotonicity, and introduction and elimination rules for conjunction, disjunction, and implication. For validity it proves the characterization via all valuations, the law of excluded middle, and the law of non-contradiction. Finally, for equivalence it proves that $\varphi \DashVDash \psi$ holds exactly when both implications are valid, as well as reflexivity, symmetry, and congruence under negation and conjunction.
+
+\subsection{Definitions of the normal forms: \texttt{NormalForms.lean}}
+
+This file defines the syntactic types for normal forms as follows:
+\begin{minted}{lean4}
+inductive Lit (α : Type u) where
+  | pos : α → Lit α
+  | neg : α → Lit α
+
+inductive CC (α : Type u) where
+  | lit : Lit α → CC α
+  | conj : CC α → CC α → CC α
+
+inductive DC (α : Type u) where
+  | lit : Lit α → DC α
+  | disj : DC α → DC α → DC α
+
+inductive NNF (α : Type u) where
+  | lit : Lit α → NNF α
+  | conj : NNF α → NNF α → NNF α
+  | disj : NNF α → NNF α → NNF α
+
+inductive CNF (α : Type u) where
+  | disjclause : DC α → CNF α
+  | conj : CNF α → CNF α → CNF α
+
+inductive DNF (α : Type u) where
+  | conjclause : CC α → DNF α
+  | disj : DNF α → DNF α → DNF α
+\end{minted}
+\leavevmode
+A literal is either a positive or a negative variable, a \texttt{CC} (conjunction clause) is a conjunction of literals, and a \texttt{DC} (disjunction clause) is a disjunction of literals. An \texttt{NNF} is built from literals using only conjunctions and disjunctions, while a \texttt{CNF} is a conjunction of disjunction clauses and a \texttt{DNF} is a disjunction of conjunction clauses.
+\\
+The file supplies conversions from all of these types to ordinary formulas, with coercions and \texttt{toString} representations for readable output. It defines functions that distribute conjunctions and disjunctions, so that an \texttt{NNF} can be converted into a \texttt{CNF} or \texttt{DNF}, and two mutually recursive functions, \texttt{toNNF} and \texttt{toNNFNeg}, that push negations inward and rewrite implications and bi-implications. Finally, it provides \texttt{Formula.toNNF}, \texttt{Formula.toCNF}, and \texttt{Formula.toDNF}, together with simplification lemmas for variables, negations, conjunctions, disjunctions, implications, and bi-implications.
+
+\subsection{Correctness of the normal form conversions: \texttt{Equivalence.lean}}
+
+This file proves that the conversions to normal forms preserve meaning, as follows:
+\begin{minted}{lean4}
+theorem toNNF_sound (φ : Formula α) (v : Val α) :
+    ⟦φ, v⟧ = ⟦φ.toNNF, v⟧
+
+theorem toNNFNeg_sound (φ : Formula α) (v : Val α) :
+    ⟦Formula.neg φ, v⟧ = ⟦Formula.toNNFNeg φ, v⟧
+
+theorem NNF_eqv (φ : Formula α) : φ ⟚ φ.toNNF
+
+theorem CNF_eqv (φ : Formula α) : φ ⟚ φ.toCNF
+
+theorem DNF_eqv (φ : Formula α) : φ ⟚ φ.toDNF
+\end{minted}
+\leavevmode
+Every formula is thus equivalent to its \texttt{NNF}, \texttt{CNF}, and \texttt{DNF}. Since \texttt{toNNF} and \texttt{toNNFNeg} are mutually recursive, their soundness is proved simultaneously, by induction on the formula, for the formula and for its negation. For \texttt{CNF} and \texttt{DNF}, the file first proves that the distribution functions are sound, namely that \texttt{distributeClause} and \texttt{distributeDisj} for \texttt{CNF}, and \texttt{distributeClause} and \texttt{distributeConj} for \texttt{DNF}, produce a form whose formula has the same truth value as the connective they distribute. It then proves by induction on an \texttt{NNF} that \texttt{NNF.toCNF} and \texttt{NNF.toDNF} preserve truth values, and combines this with the soundness of \texttt{toNNF} to obtain the equivalence theorems.
+
+% ============================================================
+\section{Design rationale of \texorpdfstring{\texttt{NormalForms.lean}}{NormalForms.lean}}
+% ============================================================
+
+\subsection{General intention}
+The project aims to provide a clear and understandable implementation of normal form types and conversions. The idea of the project is for the implementation to be as general as possible. To this end, the basic definitions assume as little as possible about the logic: features that not every logic has are only introduced in the files that need them (e.g.\ the \texttt{Formula} type has no \texttt{top} or \texttt{bot}), and syntax and semantics are kept in separate files (\texttt{Syntax.lean} and \texttt{Semantics.lean}), so that the same syntax can be given a different semantics.
+
+\subsection{Design choices}
+In this section some design choices of \texttt{NormalForms.lean} will be discussed.
+
+\subsubsection{Type usages}
+Early on in development the question of whether or not to add types arose. Four possibilities were written:
+\paragraph{No additional types:}\mbox{}\\
+All conversion functions (\texttt{toNNF}, \texttt{toCNF}, etc.) are from \texttt{Formula} to \texttt{Formula}.
+\paragraph{An additional \texttt{Lit}, \texttt{NNF} and \texttt{NF} type:}\mbox{}\\
+The type \texttt{NF} was defined as \texttt{abbrev NF α := List (List (Lit α))}. To distinguish between CNF and DNF, one idea was to use typeclasses or a tag type. This could work because the connectives are fixed by the normal form (within a clause and between clauses), so a list of lists of literals contains all necessary information once its interpretation is known.
+\paragraph{An additional \texttt{Lit} and \texttt{NF} type:}\mbox{}\\
+Similar to above, but without the \texttt{NNF} type. Formulas would be converted into NNF whilst still being of type \texttt{Formula}, and then converted into the above \texttt{NF} form.
+\paragraph{Additional \texttt{Lit}, \texttt{NNF}, \texttt{CNF}, \texttt{DNF}, \texttt{CC} and \texttt{DC} types:}\mbox{}\\
+Types for all intermediate structures. The current implementation.
+\\
+The reason for choosing the last option is that adding additional types provides two clear benefits.\\
+\begin{itemize}
+    \item No checks needed to confirm form:
+    Given that a formula first is converted to NNF before being converted to CNF or DNF, we need to make sure that a function such as \texttt{NNF.toCNF} only takes formulas in NNF. With clear types, this is simple, as you can simply define the function to take an \texttt{NNF} element. Without the type-based approach proofs would be needed to confirm input.
+    \item Type-specific instances: separate types allow separate \texttt{toString} functions and coercions. A CNF can print $\vee$ within clauses and $\wedge$ between them, and a DNF the reverse, which a single list-of-lists type could not distinguish. The cost is some duplicated definitions and lemmas.
+\end{itemize}
+
+\subsubsection{\texorpdfstring{\texttt{toNNF}}{toNNF} problems}
+A direct definition of \texttt{toNNF} is not structurally recursive, because pushing a negation inwards makes recursive calls on terms that are not subterms of the input. For example, \texttt{toNNF (neg (conj $\psi$ $\chi$))} $=$ \texttt{disj (toNNF (neg $\psi$)) (toNNF (neg $\chi$))}, where \texttt{neg $\psi$} is not a subterm of \texttt{neg (conj $\psi$ $\chi$)}. Lean can still accept this by well-founded recursion, where a measure (here the formula size) must decrease at every call. This works for pushing negations alone, since \texttt{neg $\psi$} is smaller than \texttt{neg (conj $\psi$ $\chi$)}. It fails for a simple \texttt{toNNF} that also eliminates \texttt{imp} and \texttt{iff} by rewriting, e.g.\ \texttt{toNNF (imp $\psi$ $\chi$)} $=$ \texttt{toNNF (disj (neg $\psi$) $\chi$)}. The rewritten formula is larger (it gains a \texttt{neg} node, and for \texttt{iff} it duplicates $\psi$ and $\chi$), so the formula size does not decrease and a more complicated measure would be needed. This complicates both the definition and the proofs about it. Three possible solutions:
+\paragraph{\texttt{NAFormula}}\mbox{}\\
+\texttt{NAFormula} splits \texttt{toNNF} into two passes, using an intermediate type \texttt{NAFormula} (No Arrow Formula) with only \texttt{var}, \texttt{neg}, \texttt{conj} and \texttt{disj}: \texttt{toNAFormula} first eliminates \texttt{imp} and \texttt{iff}, and \texttt{NAFormula.toNNF} then pushes negations inwards, which splits the soundness proof into two simpler lemmas. It was not chosen because it needs an extra type with its own conversion function, instance and coercion, because the second pass is still well-founded (so it cannot be unfolded by \texttt{rfl} and proofs need generated equation lemmas), and because the pair statement for $\varphi$ and $\neg\varphi$ is still needed. Its files are kept in the folder \texttt{NormalForms/NAFormula}.
+\paragraph{Polarity flag}\mbox{}\\
+Alternatively, \texttt{toNNF} can be defined as a single function with a Boolean argument that records whether the current subformula lies under an odd number of negations. A negation then only flips the flag, and every recursive call is on a direct subterm, so the recursion is structural. The soundness proof would need only one statement instead of one for $\varphi$ and one for $\neg\varphi$. This approach has not been implemented. An option for future work would be to look into this possibility further.
+\paragraph{Mutually recursive functions \texttt{toNNF} and \texttt{toNNFNeg} (current implementation)}\mbox{}\\
+The current implementation defines two functions simultaneously: \texttt{toNNF} for a formula and \texttt{toNNFNeg} for its negation, so that \texttt{toNNF (neg $\varphi$)} $=$ \texttt{toNNFNeg $\varphi$} and \texttt{toNNFNeg (neg $\varphi$)} $=$ \texttt{toNNF $\varphi$}. A negated conjunction is then handled by \texttt{toNNFNeg (conj $\psi$ $\chi$)} $=$ \texttt{disj (toNNFNeg $\psi$) (toNNFNeg $\chi$)}, where the recursive calls are on the direct subterms $\psi$ and $\chi$. Lean therefore accepts both functions as structural recursion, with no extra type and no termination proof, and they unfold by definitional equality. This matches the pair of statements in the soundness proof: one component for \texttt{toNNF} and one for \texttt{toNNFNeg}, proved together by a single induction on $\varphi$. The drawbacks are that \texttt{toNNFNeg} becomes a second function in the public interface, and that \texttt{imp} and \texttt{iff} must be handled in both functions, which makes the corresponding cases of the soundness proof longer.
+\\\\
+The mutually recursive implementation was chosen. Its functions are structurally recursive, so they unfold by definitional equality, and it requires no extra type, unlike the \texttt{NAFormula} approach. The polarity flag is equally structural, but its cases are less direct to read: the mutual version states what happens to a negated conjunction as \texttt{toNNFNeg (conj $\psi$ $\chi$)}, whereas the flag version needs a case distinction on a Boolean. The two implemented approaches produce the same normal form, and the polarity approach would too, so the choice only affects the definition and the proofs.
+
+% ============================================================
+\section{Future work}
+% ============================================================
+\subsection{Canon functions}
+As the idea is for the files to be as general as possible, idempotency ($p \wedge p \DashVDash p$) and commutativity ($p \wedge q \DashVDash q \wedge p$) are not assumed when forming normal forms. However, a GenAI-assisted start has been made on functions enforcing these two, with the aim of obtaining canonical normal forms. A start has also been made on a function providing canonical maximal forms. These functions are in the file \texttt{Canon\_Functions.lean} on the \texttt{clause-type-approach} branch. They are not yet complete and, more importantly, not yet correct. Fixing them would be a helpful next step.
+
+\end{document}
