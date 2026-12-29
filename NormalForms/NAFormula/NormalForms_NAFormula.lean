@@ -1,6 +1,6 @@
 import NormalForms.Syntax
 
-/-
+/-!
 # Normal forms via arrow-free formulas
 
 An alternative to `NormalForms.NormalForms`: implications and bi-implications are first
