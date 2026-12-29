@@ -1,1 +1,1 @@
-import NormalForms.NormalForms
+import NormalForms.Equivalence
