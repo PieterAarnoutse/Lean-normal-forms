@@ -1,6 +1,5 @@
 import NormalForms.Syntax
 import NormalForms.NormalForms
-import NormalForms.Canon_Functions
 set_option linter.style.longLine false
 
 def sample : Formula Nat :=
