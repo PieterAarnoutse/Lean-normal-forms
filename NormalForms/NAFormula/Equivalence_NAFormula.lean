@@ -2,6 +2,13 @@ import NormalForms.Syntax
 import NormalForms.NAFormula.NormalForms_NAFormula
 import NormalForms.Semantics
 
+/-
+# Correctness of the `NAFormula` conversions
+
+Proofs that the normal-form conversions through `NAFormula` preserve truth under every
+valuation, and hence yield equivalent formulas.
+-/
+
 universe u
 
 variable {α : Type u}
